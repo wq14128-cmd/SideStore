@@ -1,0 +1,47 @@
+name: Build SideStore fix-20970
+
+on:
+  push:
+    branches: [fix-20970]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Patch SideSign to PR #15 (GrandSlam app identity headers)
+        run: |
+          git -C Dependencies/SideSign fetch https://github.com/yololippy/SideSign.git fix/grandslam-app-headers
+          git -C Dependencies/SideSign checkout 963bb456041407535948aed989185cce8c129073
+          git -C Dependencies/SideSign log -1 --stat
+
+      - name: Install build tools
+        run: brew install ldid xcbeautify
+
+      - name: Inspect installed Xcode versions
+        run: ls -d /Applications/Xcode*.app
+
+      - name: Setup Xcode
+        uses: maxim-lobanov/setup-xcode@v1.7.0
+        with:
+          xcode-version: "27.2"
+
+      - name: Set marketing version
+        run: python3 scripts/ci/workflow.py set-marketing-version "0.7.0-fix20970"
+
+      - name: Build SideStore IPA
+        run: python3 scripts/ci/workflow.py build
+
+      - name: Verify IPA
+        run: ls -lh SideStore.ipa
+
+      - name: Upload SideStore IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: SideStore-fix20970
+          path: SideStore.ipa
