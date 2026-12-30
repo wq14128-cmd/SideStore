@@ -1,4 +1,4 @@
-name: Build SideStore fix-29004 (SideSign PR #13)
+name: Build SideStore fix-29004 (SideSign PR #13 dual)
 
 on:
   push:
@@ -6,7 +6,45 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  build-arm64:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Patch SideSign to PR #13 (full isideload header parity)
+        run: |
+          git -C Dependencies/SideSign fetch https://github.com/olivame/SideSign.git fix/grandslam-20970-xcode-headers
+          git -C Dependencies/SideSign checkout 8f2154754f7b8f3d86ece34a1afb14be4ca63c62
+          git -C Dependencies/SideSign log -1 --stat
+
+      - name: Install ldid (skip slow xcbeautify)
+        run: HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ldid
+
+      - name: Check Xcode version
+        run: xcodebuild -version
+
+      - name: Set marketing version
+        run: python3 scripts/ci/workflow.py set-marketing-version "0.7.0-fix29004"
+
+      - name: Build SideStore IPA
+        run: |
+          mkdir -p build/logs
+          set -o pipefail
+          NSUnbufferedIO=YES make -B build 2>&1 | tee build/logs/build.log | tail -n 80
+          make fakesign
+          make ipa
+          ls -lh SideStore.ipa
+
+      - name: Upload SideStore IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: SideStore-fix29004-arm64
+          path: SideStore.ipa
+
+  build-intel:
     runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
@@ -41,5 +79,5 @@ jobs:
       - name: Upload SideStore IPA
         uses: actions/upload-artifact@v4
         with:
-          name: SideStore-fix29004
+          name: SideStore-fix29004-intel
           path: SideStore.ipa
